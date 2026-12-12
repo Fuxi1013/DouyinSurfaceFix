@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Recommended scope shown by LSPosed / Xposed managers -->
+    <string-array name="xposedscope">
+        <item>com.ss.android.ugc.aweme</item>
+    </string-array>
+</resources>
