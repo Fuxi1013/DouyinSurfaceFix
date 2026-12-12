@@ -17,6 +17,17 @@
 `"nearby"`、标题改成 `"同城"`。这样标签栏变成 **同城 / 关注 / 推荐**，并且第一页真的会加载
 同城 feed（feed type 7，event `homepage_nearby`），不是只改个字。
 
+### 4) 右侧操作栏下移 + 拉开间距
+
+右侧点赞/评论/收藏/更多/头像这一列（`right_menu_ll`）原本贴着屏幕最顶端，方形表盘上很挤。
+模块在每次 `bind` 后做三件事：
+
+- 整列下移 24px，头像不再顶在最上面；
+- 每个按钮比上一个再低 3px，形成间隔（`avatar_layout` / `digg_layout` /
+  `comment_layout` / `collect_layout` / `interactive_layout`）；
+- 底部的悬浮音乐按钮（`music_cover_container`）下移并缩到 0.8，避免和变高的操作栏重叠。
+
+
 
 ## 问题与修复
 

@@ -212,6 +212,69 @@ public class MainHook implements IXposedHookLoadPackage {
         }
 
         hookSurfaceRelease(svCls);
+        hookRightMenuLayout(vcvh, cl);
+    }
+
+    /**
+     * Move the right action bar (avatar / like / comment / favorite / more) down and add
+     * vertical spacing between its items. The bar is a LinearLayout (right_menu_ll) pinned
+     * to the very top of the page, which looks cramped on a square watch screen.
+     */
+    private static void hookRightMenuLayout(final Class<?> vcvh, ClassLoader cl) {
+        final Field itemField = findFieldByType(vcvh, View.class);
+        if (itemField == null) {
+            Log.w(TAG, "itemView field not found, right menu tweak disabled");
+            return;
+        }
+        final Class<?> aweme = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.Aweme", cl);
+        int hooked = 0;
+        for (Method m : vcvh.getDeclaredMethods()) {
+            Class<?>[] p = m.getParameterTypes();
+            if (m.getReturnType() == void.class && p.length >= 2 && p[0] == aweme && p[1] == boolean.class) {
+                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        try {
+                            applyRightMenuLayout((View) itemField.get(param.thisObject));
+                        } catch (Throwable t) {
+                            Log.w(TAG, "right menu tweak failed", t);
+                        }
+                    }
+                });
+                hooked++;
+            }
+        }
+        Log.i(TAG, "right menu bind hooks: " + hooked);
+    }
+
+    private static void applyRightMenuLayout(View item) {
+        if (item == null) {
+            return;
+        }
+        String pkg = item.getContext().getPackageName();
+        View bar = item.findViewById(item.getResources().getIdentifier("right_menu_ll", "id", pkg));
+        if (bar == null) {
+            return;
+        }
+        float d = item.getResources().getDisplayMetrics().density;
+        // 1) whole bar down by 24px so the avatar is not glued to the very top
+        bar.setTranslationY(24f);
+        // 2) each item one step lower than the previous one -> 3px bigger gaps
+        String[] ids = {"avatar_layout", "digg_layout", "comment_layout", "collect_layout", "interactive_layout"};
+        for (int i = 0; i < ids.length; i++) {
+            View v = item.findViewById(item.getResources().getIdentifier(ids[i], "id", pkg));
+            if (v != null) {
+                v.setTranslationY(i * 3f);
+            }
+        }
+        // 3) the floating music button sits right under the bar; push it down a bit and shrink
+        //    it so the taller bar does not overlap it
+        View music = item.findViewById(item.getResources().getIdentifier("music_cover_container", "id", pkg));
+        if (music != null) {
+            music.setTranslationY(38f);
+            music.setScaleX(0.8f);
+            music.setScaleY(0.8f);
+        }
     }
 
     /**
