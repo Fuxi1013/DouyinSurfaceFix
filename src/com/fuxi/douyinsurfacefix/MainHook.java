@@ -21,7 +21,7 @@ import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 /**
- * LSPosed module for the carplay/IoT builds of Douyin (抖音短视频, com.ss.android.ugc.aweme).
+ * LSPosed module for the carplay/IoT builds of Douyin (鎶栭煶鐭棰? com.ss.android.ugc.aweme).
  *
  * Two independent problems are addressed:
  *
@@ -84,18 +84,11 @@ public class MainHook implements IXposedHookLoadPackage {
             Log.w(TAG, "feed hooks skipped", t);
         }
 
-        // 3) replace the "teen" tab with "nearby" (同城)
+        // 3) replace the "teen" tab with "nearby" (鍚屽煄)
         try {
             hookCarplayTabs(lp.classLoader);
         } catch (Throwable t) {
             Log.w(TAG, "tab hook skipped", t);
-        }
-
-        // 4) credit line at the bottom of the settings page
-        try {
-            hookSettingsFooter(lp.classLoader);
-        } catch (Throwable t) {
-            Log.w(TAG, "footer hook skipped", t);
         }
 
         Log.i(TAG, "module loaded (v3)");
@@ -286,14 +279,14 @@ public class MainHook implements IXposedHookLoadPackage {
     }
 
     /**
-     * Replace the "青少年" (teen) tab with "同城" (nearby).
+     * Replace the "闈掑皯骞? (teen) tab with "鍚屽煄" (nearby).
      *
      * The carplay feed builds its top tab strip from AwemeSettingsIncSDK.getTabDataList():
      * each entry is a CarplayTabInfo(tabDef, tabTitle, isDefault). For accounts that the
-     * server flags as minors the first entry is ("teen", "青少年"); for everyone else it is
-     * ("nearby", "同城"). The fragment pager is created from the same list, so rewriting the
+     * server flags as minors the first entry is ("teen", "闈掑皯骞?); for everyone else it is
+     * ("nearby", "鍚屽煄"). The fragment pager is created from the same list, so rewriting the
      * two getters is enough: the "teen" entry turns into the nearby feed (feed type 7,
-     * event homepage_nearby) and the tab label becomes 同城.
+     * event homepage_nearby) and the tab label becomes 鍚屽煄.
      */
     private static void hookCarplayTabs(ClassLoader cl) {
         final Class<?> tabInfo = XposedHelpers.findClass(
@@ -313,66 +306,13 @@ public class MainHook implements IXposedHookLoadPackage {
                 try {
                     Object def = XposedHelpers.getObjectField(param.thisObject, "tabDef");
                     if ("teen".equals(def)) {
-                        param.setResult("同城");
+                        param.setResult("鍚屽煄");
                     }
                 } catch (Throwable ignored) {
                 }
             }
         });
         Log.i(TAG, "carplay tab hook installed");
-    }
-
-    /**
-     * Append a small credit line at the very bottom of the carplay settings page.
-     * The page is a ScrollView whose child LinearLayout holds the setting rows; the last row is
-     * si_car_play_user_protocal, so the footer is added right after it.
-     */
-    private static void hookSettingsFooter(ClassLoader cl) {
-        final Class<?> act = XposedHelpers.findClass(
-                "com.ss.android.ugc.aweme.carplay.setting.view.CarplaySettingActivity", cl);
-        XposedBridge.hookAllMethods(act, "onResume", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(final MethodHookParam param) {
-                final Object activity = param.thisObject;
-                sMain.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            addSettingsFooter((android.app.Activity) activity);
-                        } catch (Throwable t) {
-                            Log.w(TAG, "add footer failed", t);
-                        }
-                    }
-                });
-            }
-        });
-        Log.i(TAG, "settings footer hook installed");
-    }
-
-    private static void addSettingsFooter(android.app.Activity activity) {
-        String pkg = activity.getPackageName();
-        int id = activity.getResources().getIdentifier("si_car_play_user_protocal", "id", pkg);
-        if (id == 0) {
-            return;
-        }
-        View anchor = activity.findViewById(id);
-        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) {
-            return;
-        }
-        ViewGroup parent = (ViewGroup) anchor.getParent();
-        if (parent.findViewWithTag("fuxi_footer") != null) {
-            return;
-        }
-        float d = activity.getResources().getDisplayMetrics().density;
-        android.widget.TextView tv = new android.widget.TextView(activity);
-        tv.setText("此版本修改者：芙席");
-        tv.setTextColor(0xFF8A8A8E);
-        tv.setTextSize(11f);
-        tv.setGravity(android.view.Gravity.CENTER);
-        tv.setPadding(0, (int) (14 * d), 0, (int) (22 * d));
-        tv.setTag("fuxi_footer");
-        parent.addView(tv);
-        Log.i(TAG, "settings footer added");
     }
 
     private static Field findFieldByType(Class<?> clazz, Class<?> type) {
