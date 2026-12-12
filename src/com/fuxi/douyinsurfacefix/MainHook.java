@@ -83,6 +83,13 @@ public class MainHook implements IXposedHookLoadPackage {
             Log.w(TAG, "feed hooks skipped", t);
         }
 
+        // 3) replace the "teen" tab with "nearby" (同城)
+        try {
+            hookCarplayTabs(lp.classLoader);
+        } catch (Throwable t) {
+            Log.w(TAG, "tab hook skipped", t);
+        }
+
         Log.i(TAG, "module loaded (v3)");
     }
 
@@ -207,6 +214,43 @@ public class MainHook implements IXposedHookLoadPackage {
         hookSurfaceRelease(svCls);
     }
 
+    /**
+     * Replace the "青少年" (teen) tab with "同城" (nearby).
+     *
+     * The carplay feed builds its top tab strip from AwemeSettingsIncSDK.getTabDataList():
+     * each entry is a CarplayTabInfo(tabDef, tabTitle, isDefault). For accounts that the
+     * server flags as minors the first entry is ("teen", "青少年"); for everyone else it is
+     * ("nearby", "同城"). The fragment pager is created from the same list, so rewriting the
+     * two getters is enough: the "teen" entry turns into the nearby feed (feed type 7,
+     * event homepage_nearby) and the tab label becomes 同城.
+     */
+    private static void hookCarplayTabs(ClassLoader cl) {
+        final Class<?> tabInfo = XposedHelpers.findClass(
+                "com.ss.android.ugc.aweme.setting.type.CarplayTabInfo", cl);
+        XposedBridge.hookAllMethods(tabInfo, "getTabDef", new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                if ("teen".equals(param.getResult())) {
+                    param.setResult("nearby");
+                    Log.i(TAG, "tab teen -> nearby");
+                }
+            }
+        });
+        XposedBridge.hookAllMethods(tabInfo, "getTabTitle", new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    Object def = XposedHelpers.getObjectField(param.thisObject, "tabDef");
+                    if ("teen".equals(def)) {
+                        param.setResult("同城");
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+        Log.i(TAG, "carplay tab hook installed");
+    }
+
     private static Field findFieldByType(Class<?> clazz, Class<?> type) {
         for (Field f : clazz.getDeclaredFields()) {
             if (f.getType() == type) {
@@ -216,7 +260,6 @@ public class MainHook implements IXposedHookLoadPackage {
         }
         return null;
     }
-
     private static void hookSurfaceRelease(final Class<?> csv) {
         try {
             int hooked = 0;

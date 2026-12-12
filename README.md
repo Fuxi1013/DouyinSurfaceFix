@@ -7,6 +7,17 @@
 
 > 仅针对抖音生效（作用域 `com.ss.android.ugc.aweme`），不改 UI、不去广告、不上传任何数据。
 
+### 3) 把「青少年」标签换成「同城」
+
+车机版的顶部标签来自 `AwemeSettingsIncSDK.getTabDataList()`，每项是
+`CarplayTabInfo(tabDef, tabTitle, isDefault)`。被服务端标记为未成年的账号，第一项是
+`("teen", "青少年")`；成人账号是 `("nearby", "同城")`。标签页和 Fragment 都由这同一份列表生成。
+
+模块 hook 了 `CarplayTabInfo.getTabDef()` / `getTabTitle()`：把 `tabDef == "teen"` 改写成
+`"nearby"`、标题改成 `"同城"`。这样标签栏变成 **同城 / 关注 / 推荐**，并且第一页真的会加载
+同城 feed（feed type 7，event `homepage_nearby`），不是只改个字。
+
+
 ## 问题与修复
 
 ### 1) 一直转圈（网络初始化死锁）
@@ -58,6 +69,7 @@ if (v.a != null) { v.a.release(); v.a = null; }   // a 是 Surface 字段
 | TextureView | `KeepSurfaceTextureView` 类型的字段 |
 | doOnReady | 返回 void、参数为 `(boolean, 非boolean)` 的方法 |
 | dispatch | 返回 void、参数为 `(boolean)` 或 `(boolean, boolean)` 的方法 |
+| 顶部标签 | `CarplayTabInfo.getTabDef()` / `getTabTitle()`（把 teen 映射为 nearby） |
 
 已实测：抖音 9.9.90（`carplay_xiaoai`）与 9.9.1504（小天才提取版），小天才 Z11 / Android 11 / armeabi-v7a，416×468。
 
