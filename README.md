@@ -27,6 +27,16 @@
   `comment_layout` / `collect_layout` / `interactive_layout`）；
 - 底部的悬浮音乐按钮（`music_cover_container`）下移并缩到 0.8，避免和变高的操作栏重叠。
 
+### 5) 设置页底部署名
+
+在设置页（`CarplaySettingActivity`）滚动内容的最末尾追加一行灰色小字：
+
+> 此版本修改者：芙席
+
+实现方式：hook 该 Activity 的 `onResume`，找到最后一项 `si_car_play_user_protocal` 的父布局，
+在其末尾 `addView` 一个 TextView（带 tag 防重复添加）。
+
+
 
 
 ## 问题与修复

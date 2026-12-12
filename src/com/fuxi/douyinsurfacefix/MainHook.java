@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
+import android.view.ViewGroup;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -88,6 +89,13 @@ public class MainHook implements IXposedHookLoadPackage {
             hookCarplayTabs(lp.classLoader);
         } catch (Throwable t) {
             Log.w(TAG, "tab hook skipped", t);
+        }
+
+        // 4) credit line at the bottom of the settings page
+        try {
+            hookSettingsFooter(lp.classLoader);
+        } catch (Throwable t) {
+            Log.w(TAG, "footer hook skipped", t);
         }
 
         Log.i(TAG, "module loaded (v3)");
@@ -312,6 +320,59 @@ public class MainHook implements IXposedHookLoadPackage {
             }
         });
         Log.i(TAG, "carplay tab hook installed");
+    }
+
+    /**
+     * Append a small credit line at the very bottom of the carplay settings page.
+     * The page is a ScrollView whose child LinearLayout holds the setting rows; the last row is
+     * si_car_play_user_protocal, so the footer is added right after it.
+     */
+    private static void hookSettingsFooter(ClassLoader cl) {
+        final Class<?> act = XposedHelpers.findClass(
+                "com.ss.android.ugc.aweme.carplay.setting.view.CarplaySettingActivity", cl);
+        XposedBridge.hookAllMethods(act, "onResume", new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(final MethodHookParam param) {
+                final Object activity = param.thisObject;
+                sMain.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            addSettingsFooter((android.app.Activity) activity);
+                        } catch (Throwable t) {
+                            Log.w(TAG, "add footer failed", t);
+                        }
+                    }
+                });
+            }
+        });
+        Log.i(TAG, "settings footer hook installed");
+    }
+
+    private static void addSettingsFooter(android.app.Activity activity) {
+        String pkg = activity.getPackageName();
+        int id = activity.getResources().getIdentifier("si_car_play_user_protocal", "id", pkg);
+        if (id == 0) {
+            return;
+        }
+        View anchor = activity.findViewById(id);
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup parent = (ViewGroup) anchor.getParent();
+        if (parent.findViewWithTag("fuxi_footer") != null) {
+            return;
+        }
+        float d = activity.getResources().getDisplayMetrics().density;
+        android.widget.TextView tv = new android.widget.TextView(activity);
+        tv.setText("此版本修改者：芙席");
+        tv.setTextColor(0xFF8A8A8E);
+        tv.setTextSize(11f);
+        tv.setGravity(android.view.Gravity.CENTER);
+        tv.setPadding(0, (int) (14 * d), 0, (int) (22 * d));
+        tv.setTag("fuxi_footer");
+        parent.addView(tv);
+        Log.i(TAG, "settings footer added");
     }
 
     private static Field findFieldByType(Class<?> clazz, Class<?> type) {
